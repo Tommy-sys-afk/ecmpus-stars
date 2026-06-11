@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Maseno eLearning - Student Portal</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#f4f6f9;
+}
+
+/* TOP BAR */
+.topbar{
+    background:#00695c;
+    color:white;
+    padding:15px;
+    font-size:18px;
+}
+
+/* LAYOUT */
+.container{
+    padding:20px;
+}
+
+/* CARDS */
+.card{
+    background:white;
+    padding:15px;
+    margin-bottom:15px;
+    border-radius:6px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.1);
+}
+
+/* GRID MENU */
+.grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+    gap:15px;
+}
+
+.box{
+    background:#00796b;
+    color:white;
+    padding:25px;
+    border-radius:8px;
+    text-align:center;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.box:hover{
+    background:#004d40;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:white;
+}
+
+th{
+    background:#00796b;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+button{
+    background:#00796b;
+    color:white;
+    padding:10px 20px;
+    border:none;
+    cursor:pointer;
+    margin-top:10px;
+}
+
+button:hover{
+    background:#004d40;
+}
+
+.badge{
+    background:#e0f2f1;
+    padding:5px 10px;
+    border-radius:20px;
+    margin-right:5px;
+    display:inline-block;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="topbar">
+    Maseno eLearning System | Student Portal
+</div>
+
+<div class="container">
+
+<!-- STUDENT INFO -->
+<div class="card">
+    <h3>Student Information</h3>
+    <p><b>Name:</b> John Doe</p>
+    <p><b>Admission No:</b> EL/ARM/00230/2012</p>
+    <p><b>Programme:</b> Social Development</p>
+</div>
+
+<!-- FEES -->
+<div class="card">
+    <h3>Fee Summary</h3>
+
+    <span class="badge">Credit: 33,000</span>
+    <span class="badge">Cost/Unit: 12,500</span>
+    <span class="badge">Units Allowed: 2</span>
+
+    <p>Remaining Balance: <b id="balance">33000</b></p>
+</div>
+
+<!-- DASHBOARD MENU -->
+<div class="card">
+    <h3>Dashboard</h3>
+
+    <div class="grid">
+
+        <div class="box" onclick="showModules()">
+            📚 Register Modules
+        </div>
+
+        <div class="box" onclick="showFees()">
+            💰 Fee Statement
+        </div>
+
+        <div class="box" onclick="showProfile()">
+            👤 Profile
+        </div>
+
+    </div>
+</div>
+
+<!-- MODULES SECTION -->
+<div class="card" id="moduleSection" style="display:none;">
+    <h3>Module Registration</h3>
+
+    <table>
+        <tr>
+            <th>Select</th>
+            <th>Code</th>
+            <th>Name</th>
+        </tr>
+
+        <tr>
+            <td><input type="checkbox" onchange="toggle(this,'BBA101')"></td>
+            <td>BBA 101</td>
+            <td>Introduction to Management</td>
+        </tr>
+
+        <tr>
+            <td><input type="checkbox" onchange="toggle(this,'BBA102')"></td>
+            <td>BBA 102</td>
+            <td>Accounting Basics</td>
+        </tr>
+
+        <tr>
+            <td><input type="checkbox" onchange="toggle(this,'BBA108')"></td>
+            <td>BBA 108</td>
+            <td>Business Communication</td>
+        </tr>
+    </table>
+
+    <button onclick="submitModules()">Submit Registration</button>
+</div>
+
+</div>
+
+<script>
+
+/* FAKE DATA (later replace with API) */
+let credit = 33000;
+let cost = 12500;
+let allowed = Math.floor(credit / cost);
+let selected = [];
+
+/* NAVIGATION */
+function showModules(){
+    document.getElementById("moduleSection").style.display="block";
+}
+
+function showFees(){
+    alert("Fee Balance: " + credit);
+}
+
+function showProfile(){
+    alert("Profile page coming soon");
+}
+
+/* MODULE SELECTION */
+function toggle(el, code){
+
+    if(el.checked){
+
+        if(selected.length >= allowed){
+            alert("Maximum units reached");
+            el.checked = false;
+            return;
+        }
+
+        selected.push(code);
+
+    } else {
+        selected = selected.filter(x => x !== code);
+    }
+
+    updateBalance();
+}
+
+/* UPDATE BALANCE */
+function updateBalance(){
+    let remaining = credit - (selected.length * cost);
+    document.getElementById("balance").innerText = remaining;
+}
+
+/* SUBMIT (connect later to PHP API) */
+function submitModules(){
+
+    if(selected.length === 0){
+        alert("No modules selected");
+        return;
+    }
+
+    alert("Modules submitted: " + selected.join("|"));
+
+    console.log({
+        admission_no: "EL/ARM/00230/2012",
+        modules: selected
+    });
+
+    // later connect to backend using fetch()
+}
+
+</script>
+
+</body>
+</html>
