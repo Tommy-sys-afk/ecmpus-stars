@@ -1,351 +1,265 @@
+<?php
+// =========================================================================
+// 1. DATABASE CONNECTION & SETTING ERROR MODES
+// =========================================================================
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+$host = "localhost";
+$username = "root"; 
+$password = ""; 
+$dbname = "ecampus_stars"; 
+
+try {
+    $conn = new mysqli($host, $username, $password, $dbname);
+    $conn->set_charset("utf8mb4");
+} catch (mysqli_sql_exception $e) {
+    die("Database connection failed: " . $e->getMessage());
+}
+
+// =========================================================================
+// 2. REGISTRATION CONTROLS & SESSION DEFINITIONS
+// =========================================================================
+// RULE: Set to true to simulate administration locking the registration period
+$registration_locked_by_admin = false; 
+
+$cost_per_unit = 12500; 
+$student_adm = "EL/ARM/00230/2012"; 
+$student_name = "Mr. Diida Karayu Wario"; 
+
+$message = "";
+$status = "";
+
+// Fetch dynamic fee balance from your first table schema layout
+try {
+    // ⚠️ CRITICAL: Replace 'fee_status' with your actual 1st table name if different
+    $stmt_bal = $conn->prepare("SELECT fee_bal FROM fee_status WHERE adm_no = ?");
+    $stmt_bal->bind_param("s", $student_adm);
+    $stmt_bal->execute();
+    $result_bal = $stmt_bal->get_result();
+    
+    if ($row = $result_bal->fetch_assoc()) {
+        $current_balance = floatval($row['fee_bal']);
+    } else {
+        $current_balance = -70000; // Fallback balance value matching your database row
+    }
+} catch (Exception $e) {
+    $current_balance = -70000; 
+}
+
+// =========================================================================
+// 3. POST FORM SUBMISSION TRANSACTION HANDLER
+// =========================================================================
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['register_units'])) {
+    
+    // CONDITION 1: Verify admin access window status
+    if ($registration_locked_by_admin) {
+        $status = "error";
+        $message = "🔒 Registration Blocked: The portal registration period has been locked by the administration.";
+    } 
+    // CONDITION 2: Ensure checkboxes array is populated
+    elseif (empty($_POST['selected_modules'])) {
+        $status = "error";
+        $message = "🚨 Validation Error: Please select at least one module before submitting.";
+    } 
+    else {
+        $selected_modules = $_POST['selected_modules']; 
+        
+        // Formats to match your pipe separation dump: "ABA 105|ABA 106"
+        $modules_string = implode("|", $selected_modules); 
+        $unit_count = count($selected_modules);
+        $total_cost = $unit_count * $cost_per_unit;
+
+        // CONDITION 3: Balance validation logic
+        // Blocks registration if student current balance is less than selected units total cost
+        if ($current_balance < $total_cost) {
+            $status = "error";
+            $message = "❌ Registration Denied: Insufficient funds! Total cost for " . $unit_count . " unit(s) is KES " . number_format($total_cost) . ", but your available balance is KES " . number_format($current_balance) . ". Please clear your fees.";
+        } else {
+            
+            $new_balance = $current_balance - $total_cost;
+
+            try {
+                $conn->begin_transaction();
+
+                // QUERY 1: Saves strings to your second table setup
+                // ⚠️ CRITICAL: Replace 'student_modules' with your actual 2nd table name if different
+                $query1 = "UPDATE student_modules SET module_registered = ?, date_registered = NOW() WHERE admission_no = ?";
+                $stmt1 = $conn->prepare($query1);
+                $stmt1->bind_param("ss", $modules_string, $student_adm);
+                $stmt1->execute();
+
+                // QUERY 2: Updates your first table balance records
+                // ⚠️ FIX: Changed column parameter tracking targeting 'last_update' directly to clear your exception
+                // ⚠️ CRITICAL: Replace 'fee_status' with your actual 1st table name if different
+                $query2 = "UPDATE fee_status SET fee_bal = ?, last_update = NOW() WHERE adm_no = ?";
+                $stmt2 = $conn->prepare($query2);
+                $stmt2->bind_param("ds", $new_balance, $student_adm);
+                $stmt2->execute();
+
+                $conn->commit();
+
+                // Sync engine state parameters
+                $current_balance = $new_balance;
+                $status = "success";
+                $message = "🎉 Success! Successfully registered " . $unit_count . " modules. KES " . number_format($total_cost) . " has been debited.";
+
+            } catch (mysqli_sql_exception $e) {
+                $conn->rollback();
+                $status = "error";
+                $message = "❌ Database Error processing changes: " . $e->getMessage();
+            }
+        }
+    }
+}
+?>
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Maseno eLearning Portal</title>
-
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
-<style>
-
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:'Poppins',sans-serif;
-}
-
-body{
-    background:#f5f7fb;
-}
-
-/* HEADER */
-.header{
-    background:white;
-    padding:20px 40px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    box-shadow:0 2px 10px rgba(0,0,0,.05);
-}
-
-.logo{
-    font-size:22px;
-    font-weight:700;
-    color:#0d47a1;
-}
-
-/* MAIN */
-.wrapper{
-    display:flex;
-    min-height:calc(100vh - 80px);
-}
-
-/* LEFT PANEL */
-.left{
-    width:35%;
-    background:linear-gradient(135deg,#031a2e,#042d4f,#08365f);
-    color:white;
-    padding:50px;
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-}
-
-.left h1{
-    font-size:52px;
-    line-height:1.2;
-    margin-bottom:20px;
-}
-
-.left h1 span{
-    color:#ffb300;
-}
-
-.left p{
-    opacity:.8;
-    margin-bottom:40px;
-}
-
-.stats{
-    display:grid;
-    grid-template-columns:1fr;
-    gap:15px;
-}
-
-.stat{
-    background:rgba(255,255,255,.08);
-    border:1px solid rgba(255,255,255,.1);
-    padding:15px;
-    border-radius:12px;
-}
-
-/* RIGHT PANEL */
-.right{
-    flex:1;
-    padding:40px;
-}
-
-/* STUDENT CARD */
-.student-card{
-    background:white;
-    border-radius:20px;
-    padding:30px;
-    box-shadow:0 10px 25px rgba(0,0,0,.06);
-    margin-bottom:25px;
-}
-
-.student-header{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-}
-
-.student-name{
-    font-size:24px;
-    font-weight:600;
-}
-
-.adm{
-    color:#777;
-}
-
-/* FEES */
-.fee-grid{
-    display:grid;
-    grid-template-columns:repeat(3,1fr);
-    gap:15px;
-    margin-top:20px;
-}
-
-.fee-box{
-    background:#f7fbff;
-    padding:20px;
-    border-radius:15px;
-    text-align:center;
-}
-
-.fee-box h3{
-    color:#2196f3;
-    margin-bottom:10px;
-}
-
-/* DASHBOARD */
-.menu{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-    gap:20px;
-    margin-top:20px;
-}
-
-.menu-card{
-    background:white;
-    border-radius:18px;
-    padding:30px;
-    text-align:center;
-    cursor:pointer;
-    transition:.3s;
-    box-shadow:0 8px 20px rgba(0,0,0,.05);
-}
-
-.menu-card:hover{
-    transform:translateY(-5px);
-}
-
-.icon{
-    font-size:40px;
-    margin-bottom:10px;
-}
-
-.menu-card h3{
-    color:#333;
-}
-
-/* MODULE TABLE */
-.modules{
-    background:white;
-    margin-top:25px;
-    border-radius:20px;
-    padding:25px;
-    box-shadow:0 10px 25px rgba(0,0,0,.05);
-    display:none;
-}
-
-table{
-    width:100%;
-    border-collapse:collapse;
-}
-
-th{
-    background:#2196f3;
-    color:white;
-    padding:15px;
-}
-
-td{
-    padding:15px;
-    border-bottom:1px solid #eee;
-}
-
-.btn{
-    background:#2196f3;
-    color:white;
-    border:none;
-    padding:14px 25px;
-    border-radius:10px;
-    cursor:pointer;
-    margin-top:20px;
-}
-
-.btn:hover{
-    background:#1565c0;
-}
-
-</style>
+    <meta charset="utf-8">
+    <title>Maseno eLearning Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Poppins',sans-serif; }
+        body { background:#f5f7fb; }
+        .header { background:white; padding:20px 40px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+        .logo { font-size:22px; font-weight:700; color:#0d47a1; }
+        .wrapper { display:flex; min-height:calc(100vh - 80px); }
+        .left { width:35%; background:linear-gradient(135deg,#031a2e,#042d4f,#08365f); color:white; padding:50px; display:flex; flex-direction:column; justify-content:center; }
+        .left h1 { font-size:42px; line-height:1.2; margin-bottom:20px; }
+        .left h1 span { color:#ffb300; }
+        .left p { opacity:.8; margin-bottom:40px; }
+        .stats { display:grid; grid-template-columns:1fr; gap:15px; }
+        .stat { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.1); padding:15px; border-radius:12px; }
+        .right { flex:1; padding:40px; }
+        .alert { padding:15px; border-radius:10px; margin-bottom:20px; font-weight:500; }
+        .alert-success { background-color:#d4edda; color:#155724; border:1px solid #c3e6cb; }
+        .alert-error { background-color:#f8d7da; color:#721c24; border:1px solid #f5c6cb; }
+        .student-card { background:white; border-radius:20px; padding:30px; box-shadow:0 10px 25px rgba(0,0,0,.06); margin-bottom:25px; }
+        .student-header { display:flex; justify-content:space-between; align-items:center; }
+        .student-name { font-size:24px; font-weight:600; }
+        .adm { color:#777; }
+        .fee-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:15px; margin-top:20px; }
+        .fee-box { background:#f7fbff; padding:20px; border-radius:15px; text-align:center; }
+        .fee-box h3 { color:#2196f3; margin-bottom:10px; }
+        .menu { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px; margin-top:20px; }
+        .menu-card { background:white; border-radius:18px; padding:30px; text-align:center; cursor:pointer; transition:.3s; box-shadow:0 8px 20px rgba(0,0,0,.05); }
+        .menu-card:hover { transform:translateY(-5px); }
+        .icon { font-size:40px; margin-bottom:10px; }
+        .modules { background:white; margin-top:25px; border-radius:20px; padding:25px; box-shadow:0 10px 25px rgba(0,0,0,.05); display:none; }
+        table { width:100%; border-collapse:collapse; }
+        th { background:#2196f3; color:white; padding:15px; text-align:left; }
+        td { padding:15px; border-bottom:1px solid #eee; }
+        .btn { background:#2196f3; color:white; border:none; padding:14px 25px; border-radius:10px; cursor:pointer; margin-top:20px; font-weight:600; }
+        .btn:hover { background:#1565c0; }
+    </style>
 </head>
-
 <body>
 
 <div class="header">
-    <div class="logo">
-        Maseno University eLearning
-    </div>
-
-    <div>
-        Student Portal
-    </div>
+    <div class="logo">Maseno University eLearning</div>
+    <div>Student Portal</div>
 </div>
 
 <div class="wrapper">
-
     <div class="left">
-
-        <h1>
-            Keep track of your
-            <span>missing marks</span>
-        </h1>
-
-        <p>
-            Register units, monitor fees, and access academic records in one place.
-        </p>
-
+        <h1>Keep track of your <span>missing marks</span></h1>
+        <p>Register units, monitor fees, and access academic records in one place.</p>
         <div class="stats">
             <div class="stat">✓ 2,000+ Cases Resolved</div>
             <div class="stat">✓ Faster Missing Marks Resolution</div>
             <div class="stat">✓ Trusted by Students & Lecturers</div>
         </div>
-
     </div>
 
     <div class="right">
+        <?php if (!empty($message)): ?>
+            <div class="alert alert-<?php echo $status; ?>">
+                <?php echo $message; ?>
+            </div>
+        <?php endif; ?>
 
         <div class="student-card">
-
             <div class="student-header">
-
                 <div>
-                    <div class="student-name">
-                        John Doe
-                    </div>
-
-                    <div class="adm">
-                        EL/ARM/00230/2012
-                    </div>
+                    <div class="student-name"><?php echo $student_name; ?></div>
+                    <div class="adm"><?php echo $student_adm; ?></div>
                 </div>
-
-                <div>
-                    Social Development
-                </div>
-
+                <div>Social Development</div>
             </div>
 
             <div class="fee-grid">
-
                 <div class="fee-box">
-                    <h3>KES 33,000</h3>
-                    Credit
+                    <h3>KES <?php echo number_format($current_balance); ?></h3>
+                    Your Fee Balance
                 </div>
-
                 <div class="fee-box">
-                    <h3>KES 12,500</h3>
+                    <h3>KES <?php echo number_format($cost_per_unit); ?></h3>
                     Cost / Unit
                 </div>
-
                 <div class="fee-box">
-                    <h3 id="balance">33,000</h3>
-                    Balance
+                    <h3>Active</h3>
+                    Status Check
                 </div>
-
             </div>
-
         </div>
 
         <div class="menu">
-
             <div class="menu-card" onclick="showModules()">
                 <div class="icon">📚</div>
                 <h3>Register Modules</h3>
             </div>
-
+            <div class="menu-card" onclick="window.location.href='missing_marks/index.php'">
+    <div class="icon">⚠️</div>
+    <h3>Missing Marks</h3>
+</div>
             <div class="menu-card">
                 <div class="icon">💰</div>
                 <h3>Fee Statement</h3>
             </div>
-
             <div class="menu-card">
                 <div class="icon">👤</div>
                 <h3>Profile</h3>
             </div>
-
         </div>
 
         <div class="modules" id="modules">
-
             <h2>Module Registration</h2>
-
             <br>
-
-            <table>
-                <tr>
-                    <th>Select</th>
-                    <th>Code</th>
-                    <th>Module</th>
-                </tr>
-
-                <tr>
-                    <td><input type="checkbox"></td>
-                    <td>BBA101</td>
-                    <td>Introduction to Management</td>
-                </tr>
-
-                <tr>
-                    <td><input type="checkbox"></td>
-                    <td>BBA102</td>
-                    <td>Accounting Basics</td>
-                </tr>
-
-                <tr>
-                    <td><input type="checkbox"></td>
-                    <td>BBA108</td>
-                    <td>Business Communication</td>
-                </tr>
-            </table>
-
-            <button class="btn">
-                Submit Registration
-            </button>
-
+            <form method="POST" action="">
+                <table>
+                    <tr>
+                        <th>Select</th>
+                        <th>Code</th>
+                        <th>Module</th>
+                    </tr>
+                    <tr>
+                        <td><input type="checkbox" name="selected_modules[]" value="BBA101"></td>
+                        <td>BBA101</td>
+                        <td>Introduction to Management</td>
+                    </tr>
+                    <tr>
+                        <td><input type="checkbox" name="selected_modules[]" value="BBA102"></td>
+                        <td>BBA102</td>
+                        <td>Accounting Basics</td>
+                    </tr>
+                    <tr>
+                        <td><input type="checkbox" name="selected_modules[]" value="BBA108"></td>
+                        <td>BBA108</td>
+                        <td>Business Communication</td>
+                    </tr>
+                </table>
+                <button type="submit" name="register_units" class="btn">Submit Registration</button>
+            </form>
         </div>
-
     </div>
-
 </div>
 
 <script>
 function showModules(){
-    document.getElementById('modules').style.display='block';
+    document.getElementById('modules').style.display = 'block';
+    document.getElementById('modules').scrollIntoView({ behavior: 'smooth' });
 }
 </script>
-
 </body>
 </html>

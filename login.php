@@ -308,7 +308,7 @@ Register semester units, verify fee eligibility and manage your academic records
 <div class="login-card">
 
 <div class="info">
-Access your university portal using your assigned credentials.
+Students should use reg number with ID number or phone number as password.
 </div>
 
 <?php if(isset($_SESSION['error'])){ ?>
@@ -319,19 +319,27 @@ Access your university portal using your assigned credentials.
 
 <?php unset($_SESSION['error']); } ?>
 
+<?php if(isset($_GET['timeout'])){ ?>
+
+<div class="error">
+Your session expired after 5 minutes of inactivity. Please sign in again.
+</div>
+
+<?php } ?>
+
 <form action="authenticate.php" method="post">
 
-<label>Username</label>
+<label>Reg Number</label>
 
 <input
 type="text"
 name="username"
-placeholder="Admission Number / Username"
+placeholder="Reg Number"
 required
 style="margin-bottom:18px;"
 >
 
-<label>Password</label>
+<label>ID / Phone Number</label>
 
 <div class="password-wrapper">
 
@@ -339,7 +347,7 @@ style="margin-bottom:18px;"
 type="password"
 name="password"
 id="password"
-placeholder="Enter Password"
+placeholder="ID / Phone Number"
 required
 >
 

@@ -1,5 +1,7 @@
 <?php
 session_start();
+require_once 'session_timeout.php';
+enforce_session_timeout();
 require 'db.php';
 
 if(!isset($_SESSION['admission_no'])){

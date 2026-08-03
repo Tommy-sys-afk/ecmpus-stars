@@ -1,5 +1,7 @@
 <?php
 session_start();
+require_once 'session_timeout.php';
+enforce_session_timeout();
 require 'db.php';
 
 if(!isset($_GET['id'])){
@@ -47,12 +49,12 @@ $units = array_filter(
 
 body{
     margin:0;
-    background:#f4f6f9;
+    background:#f5f7fa;
     font-family:Arial,sans-serif;
 }
 
 .header{
-    background:#00695c;
+    background:#08a4d8;
     color:white;
     padding:15px 20px;
     font-size:22px;
@@ -85,7 +87,7 @@ table{
 }
 
 th{
-    background:#00796b;
+    background:#0ea5d9;
     color:white;
     padding:12px;
     text-align:left;
@@ -99,7 +101,7 @@ td{
 .btn{
     display:inline-block;
     padding:10px 18px;
-    background:#00695c;
+    background:#0ea5d9;
     color:white;
     text-decoration:none;
     border-radius:5px;

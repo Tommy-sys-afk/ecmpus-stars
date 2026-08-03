@@ -230,7 +230,7 @@ if($export){
 
         $codes = explode(
             "|",
-            $row['module_registered']
+            (string)($row['module_registered'] ?? '')
         );
 
         $unit_count = 0;
@@ -311,12 +311,12 @@ Registration Dashboard
 
 body{
     margin:0;
-    background:#f4f6f9;
+    background:#f5f7fa;
     font-family:Arial,sans-serif;
 }
 
 .header{
-    background:#00695c;
+    background:#08a4d8;
     color:white;
     padding:20px;
     font-size:24px;
@@ -343,7 +343,7 @@ body{
 
 .filter-box button{
     padding:10px 20px;
-    background:#00695c;
+    background:#0ea5d9;
     color:white;
     border:none;
     border-radius:5px;
@@ -351,7 +351,7 @@ body{
 }
 
 .filter-box button:hover{
-    background:#004d40;
+    background:#008fc4;
 }
 
 .semester-title{
@@ -360,7 +360,7 @@ body{
     border-radius:10px;
     margin-bottom:20px;
     font-size:20px;
-    color:#00695c;
+    color:#0ea5d9;
     font-weight:bold;
     box-shadow:
     0 2px 8px rgba(0,0,0,.1);
@@ -385,7 +385,7 @@ body{
 .card h2{
     margin:0;
     font-size:30px;
-    color:#00695c;
+    color:#0ea5d9;
 }
 
 .export-btn{
@@ -411,7 +411,7 @@ table{
 }
 
 th{
-    background:#00796b;
+    background:#0ea5d9;
     color:white;
     padding:12px;
     text-align:left;
@@ -550,7 +550,7 @@ if($result->num_rows > 0){
 
         $codes = explode(
             "|",
-            $row['module_registered']
+            (string)($row['module_registered'] ?? '')
         );
 
         $unit_count = 0;
@@ -603,7 +603,7 @@ if($result->num_rows > 0){
 <td style="
 font-weight:bold;
 text-align:center;
-color:#00695c;
+color:#0ea5d9;
 ">
 <?= $unit_count ?>
 </td>
